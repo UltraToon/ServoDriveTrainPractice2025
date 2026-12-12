@@ -126,7 +126,7 @@ for arg in "$@"; do
   json="$MCDIR/ATLauncher/instances/${instance%%/*}/instance.json"
   JAVA_VER=$(grep '"majorVersion"' "$json" | head -1 | sed -E 's/.*:[[:space:]]*([0-9]+).*/\1/')
   MC_VER=$(grep '"id"' "$json" | head -1 | sed -E 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/')
-  [[ -z "$JAVA_VER" ]] && JAVA_VER=8
+  [[ -z "$JAVA_VER" ]] && JAVA_VER=17
   break
 done
 # Minecraft 1.17 asks for 16, 17 works
