@@ -148,7 +148,6 @@ if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* &
   set -- "${new_args[@]}"
 fi
 
-# No logging here: extra output can break version checks, and args contain your login token
 exec "$MCDIR/Java${JAVA_VER}/Contents/Home/bin/java" "$@"
 WRAPPER
   chmod +x "$bin/java"
