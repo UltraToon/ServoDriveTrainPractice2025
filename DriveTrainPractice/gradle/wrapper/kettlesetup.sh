@@ -61,7 +61,6 @@ install_java() {
     softwareupdate --install-rosetta --agree-to-license 2>/dev/null || true
   }
   # osascript self terminates
-  osascript -e "display dialog \"Installing Java $1. This can take a few minutes.\" buttons {\"OK\"} default button \"OK\" giving up after 8 with title \"Java Installer\"" >/dev/null 2>&1 &
   local TAR="$MCDIR/java$1.tar.gz"
   download "https://corretto.aws/downloads/latest/amazon-corretto-${1}-${ARCH}-macos-jdk.tar.gz" "$TAR" ||
     fail "Could not download Java $1."
@@ -216,6 +215,8 @@ while true; do
   "Launch") break ;;
   esac
 done
+
+osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 &
 
 for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_lwjgl_arm64
