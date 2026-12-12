@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+REMOTE_URL="https://raw.githubusercontent.com/UltraToon/ServoDriveTrainPractice2025/refs/heads/main/DriveTrainPractice/gradle/wrapper/kettlesetup.sh"
 MCDIR="$HOME/Documents/SERTRobo_Telemetry_Data"
 LAUNCHER_DIR="$MCDIR/SimEnvLogs"
 LAUNCHER="HardwareSimBootstrapper.jar"
@@ -17,6 +18,28 @@ download() { # url destination
   mv "$2.part" "$2"
 }
 
+# Self-update: pull the latest copy of THIS script from GitHub and, if it's
+# different and valid, overwrite ourselves and restart. SERT_SKIP_UPDATE
+# guards against checking twice in one run after the restart. Runs best-effort:
+# any failure (offline, blocked, bad response) just falls through to running
+# whatever is already on disk, so this never blocks a friend who has no internet.
+self_update() {
+  [[ -n "${SERT_SKIP_UPDATE:-}" ]] && return
+  [[ -f "$0" ]] || return
+  local tmp
+  tmp="$(mktemp)"
+  if curl -fsSL --connect-timeout 8 -o "$tmp" "$REMOTE_URL" 2>/dev/null \
+      && head -1 "$tmp" | grep -q '^#!/bin/bash' \
+      && bash -n "$tmp" 2>/dev/null \
+      && ! cmp -s "$tmp" "$0"; then
+    cp "$tmp" "$0"
+    chmod +x "$0"
+    rm -f "$tmp"
+    exec env SERT_SKIP_UPDATE=1 "$0" "$@"
+  fi
+  rm -f "$tmp"
+}
+
 install_java() {
   local JAVA_DIR="$MCDIR/Java$1"
   # Check for a working java, not just the folder
@@ -24,13 +47,13 @@ install_java() {
   rm -rf "$JAVA_DIR"
   local ARCH
   [[ "$(uname -m)" == "arm64" ]] && ARCH="aarch64" || ARCH="x64"
-  # Java 8 is always x64 (older MC has no ARM support), so ARM Macs need Rosetta
-  if [[ "$1" == "8" ]]; then
+  # Java 8 is always x64 (older MC has no ARM support), so ARM Macs need Rosetta.
+  # Always attempted, failure ignored: this command reliably returns nonzero
+  # in cases that are actually fine (already installed, non-interactive shell).
+  [[ "$1" == "8" ]] && {
     ARCH="x64"
-    if [[ "$(uname -m)" == "arm64" ]] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
-      softwareupdate --install-rosetta --agree-to-license || fail "Rosetta install failed."
-    fi
-  fi
+    softwareupdate --install-rosetta --agree-to-license 2>/dev/null || true
+  }
   # Closes itself, so there is nothing to kill
   osascript -e "display dialog \"Installing Java $1. This can take a few minutes.\" buttons {\"OK\"} default button \"OK\" giving up after 8 with title \"Java Installer\"" >/dev/null 2>&1 &
   mkdir -p "$MCDIR"
@@ -147,6 +170,8 @@ exec "$MCDIR/Java${JAVA_VER}/Contents/Home/bin/java" "$@"
 WRAPPER
   chmod +x "$bin/java"
 }
+
+self_update "$@"
 
 while true; do
   ACTION=$(osascript -e 'button returned of (display dialog "Make sure to be signed into the launcher, use Google to help." buttons {"Quit", "Run Diagnostic", "Launch"} default button "Launch" with title "SERTWorkspace")')
