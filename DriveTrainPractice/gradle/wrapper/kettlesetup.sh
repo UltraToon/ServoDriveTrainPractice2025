@@ -18,12 +18,20 @@ LAUNCHER="HardwareSimBootstrapper.jar"
 NATIVES_DIR="$MCDIR/lwjgl-arm64-natives"
 JARS_DIR="$MCDIR/lwjgl-arm64-jars"
 CACHE="$HOME/Library/Caches/kettlesetup.sh"
+LOG="$MCDIR/setup.log"
 
 # CACHE for offline support
 mkdir -p "$(dirname "$CACHE")"
 cp -f "$0" "$CACHE" 2>/dev/null || true
 
+# One log file the end user (and you) can actually open after a run, since
+# they never see a terminal — only the osascript dialogs. No args/tokens here.
+mkdir -p "$MCDIR"
+log() { echo "$(date '+%F %T') $1" >> "$LOG"; }
+log "===== setup started ====="
+
 fail() {
+  log "FATAL: $1"
   echo "ERROR: $1" >&2
   osascript -e "display dialog \"$1\" buttons {\"OK\"} default button \"OK\" with title \"Error\"" >/dev/null || true
   exit 1
@@ -37,7 +45,11 @@ download() { # url destination
 install_java() {
   local JAVA_DIR="$MCDIR/Java$1"
   # Check for a working java, not just the folder
-  "$JAVA_DIR/Contents/Home/bin/java" -version >/dev/null 2>&1 && return
+  if "$JAVA_DIR/Contents/Home/bin/java" -version >/dev/null 2>&1; then
+    log "Java $1 already installed, skipping"
+    return
+  fi
+  log "Installing Java $1..."
   rm -rf "$JAVA_DIR"
   local ARCH
   [[ "$(uname -m)" == "arm64" ]] && ARCH="aarch64" || ARCH="x64"
@@ -48,7 +60,6 @@ install_java() {
   }
   # osascript self terminates
   osascript -e "display dialog \"Installing Java $1. This can take a few minutes.\" buttons {\"OK\"} default button \"OK\" giving up after 8 with title \"Java Installer\"" >/dev/null 2>&1 &
-  mkdir -p "$MCDIR"
   local TAR="$MCDIR/java$1.tar.gz"
   download "https://corretto.aws/downloads/latest/amazon-corretto-${1}-${ARCH}-macos-jdk.tar.gz" "$TAR" ||
     fail "Could not download Java $1."
@@ -56,12 +67,20 @@ install_java() {
   tar -xzf "$TAR" -C "$JAVA_DIR" --strip-components=1 || fail "Could not unpack Java $1."
   rm -f "$TAR"
   "$JAVA_DIR/Contents/Home/bin/java" -version >/dev/null 2>&1 || fail "Java $1 installed but will not run."
+  log "Java $1 installed OK"
 }
 
 # ATLauncher doesn't bundle ARM natives for LWJGL 1.17-1.18.2
 install_lwjgl_arm64() {
-  [[ "$(uname -m)" != "arm64" || -f "$NATIVES_DIR/.complete" ]] && return
-  echo "Installing ARM64 LWJGL natives and jars..."
+  if [[ "$(uname -m)" != "arm64" ]]; then
+    log "Not arm64, skipping LWJGL native swap"
+    return
+  fi
+  if [[ -f "$NATIVES_DIR/.complete" ]]; then
+    log "LWJGL arm64 natives already installed, skipping"
+    return
+  fi
+  log "Installing ARM64 LWJGL natives and jars..."
   rm -rf "$NATIVES_DIR" "$JARS_DIR"
   mkdir -p "$NATIVES_DIR" "$JARS_DIR"
   local BASE="https://repo1.maven.org/maven2/org/lwjgl"
@@ -75,16 +94,24 @@ install_lwjgl_arm64() {
     rm -f "$MCDIR/native.jar"
   done
   touch "$NATIVES_DIR/.complete"
+  log "LWJGL arm64 natives installed OK"
 }
 
 install_launcher() {
   mkdir -p "$LAUNCHER_DIR/configs"
   if [[ ! -s "$LAUNCHER_DIR/$LAUNCHER" ]]; then
+    log "Fetching ATLauncher release info from GitHub..."
     local URL
     URL=$(curl -fsSL https://api.github.com/repos/ATLauncher/ATLauncher/releases/latest |
-      grep -o '"browser_download_url": *"[^"]*\.jar"' | head -1 | cut -d'"' -f4) ||
-      fail "Could not get the ATLauncher link from GitHub (blocked or rate limited)."
+      grep -o '"browser_download_url": *"[^"]*\.jar"' | head -1 | cut -d'"' -f4)
+    # grep/cut can "succeed" with empty output (e.g. GitHub API rate-limited a
+    # shared network), which a bare || wouldn't catch. Check explicitly.
+    [[ -n "$URL" ]] || fail "Could not get the ATLauncher link from GitHub (blocked or rate limited)."
+    log "Downloading ATLauncher from $URL"
     download "$URL" "$LAUNCHER_DIR/$LAUNCHER" || fail "Could not download ATLauncher."
+    log "ATLauncher downloaded OK"
+  else
+    log "ATLauncher jar already present, skipping download"
   fi
   [[ -f "$LAUNCHER_DIR/configs/ATLauncher.json" ]] && return
   cat >"$LAUNCHER_DIR/configs/ATLauncher.json" <<SETTINGS
@@ -106,6 +133,7 @@ install_launcher() {
   "theme": "com.atlauncher.themes.OneDark"
 }
 SETTINGS
+  log "Wrote ATLauncher.json config"
 }
 
 # Thin Java shim: picks the right Corretto per instance, then execs into it
@@ -118,7 +146,9 @@ MCDIR="$HOME/Documents/SERTRobo_Telemetry_Data"
 INSTANCES="$MCDIR/SimEnvLogs/instances"
 NATIVES="$MCDIR/lwjgl-arm64-natives"
 JARS="$MCDIR/lwjgl-arm64-jars"
-JAVA_VER=8   # default, used for ATLauncher's "java -version" check
+WLOG="$MCDIR/java-wrapper.log"
+JAVA_VER=8   # default, used for ATLauncher's "java -version" check and as
+             # a last resort if per-instance detection below fails
 MC_VER=""
 for arg in "$@"; do
   [[ "$arg" == *"$INSTANCES/"* ]] || continue
@@ -131,8 +161,12 @@ for arg in "$@"; do
 done
 # Minecraft 1.17 asks for 16, 17 works
 [[ "$MC_VER" == 1.17* ]] && JAVA_VER=17
+# One line, no args/tokens, so a wrong pick is visible on disk instead of
+# something to guess at blind.
+echo "$(date '+%F %T') instance=${instance:-<none>} json=${json:-<none>} MC_VER=${MC_VER:-<none>} JAVA_VER=${JAVA_VER:-<unset>}" >> "$WLOG"
 
 if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* && -d "$NATIVES" && -d "$JARS" ]]; then
+  echo "$(date '+%F %T') applying LWJGL arm64 classpath swap" >> "$WLOG"
   new_args=()
   cp_next=false
   for arg in "$@"; do
@@ -160,15 +194,18 @@ fi
 exec "$MCDIR/Java${JAVA_VER}/Contents/Home/bin/java" "$@"
 WRAPPER
   chmod +x "$bin/java"
+  log "Wrote java wrapper shim"
 }
 
 while true; do
   ACTION=$(osascript -e 'button returned of (display dialog "Make sure to be signed into the launcher, use Google to help." buttons {"Quit", "Run Diagnostic", "Launch"} default button "Launch" with title "SERTWorkspace")')
   case "$ACTION" in
   "Quit")
+    log "User chose Quit"
     exit 0
     ;;
   "Run Diagnostic")
+    log "Running diagnostic reset"
     rm -rf "$MCDIR"/Java*
     rm -f "$LAUNCHER_DIR/configs/ATLauncher.json" "$LAUNCHER_DIR/$LAUNCHER"
     rm -rf "$MCDIR"/lwjgl-arm64*
@@ -185,4 +222,6 @@ install_launcher
 
 pkill -f "$LAUNCHER" 2>/dev/null || true
 cd "$LAUNCHER_DIR"
+log "Starting $LAUNCHER"
 "$MCDIR/Java21/Contents/Home/bin/java" -jar "$LAUNCHER_DIR/$LAUNCHER" || fail "Failed to start, please try again."
+log "===== setup finished ====="
