@@ -19,8 +19,7 @@ NATIVES_DIR="$MCDIR/lwjgl-arm64-natives"
 JARS_DIR="$MCDIR/lwjgl-arm64-jars"
 CACHE="$HOME/Library/Caches/kettlesetup.sh"
 
-# Keep the cache up to date with whatever just ran, so next time GDevelop
-# can't reach GitHub it still has a recent copy to fall back to.
+# CACHE for offline support
 mkdir -p "$(dirname "$CACHE")"
 cp -f "$0" "$CACHE" 2>/dev/null || true
 
@@ -42,14 +41,12 @@ install_java() {
   rm -rf "$JAVA_DIR"
   local ARCH
   [[ "$(uname -m)" == "arm64" ]] && ARCH="aarch64" || ARCH="x64"
-  # Java 8 is always x64 (older MC has no ARM support), so ARM Macs need Rosetta.
-  # Always attempted, failure ignored: this command reliably returns nonzero
-  # in cases that are actually fine (already installed, non-interactive shell).
+  # Java 8 is always x64 (older MC has no ARM support), so use Rosetta. Do not try patched arm64 LWGJL as its more buggy!
   [[ "$1" == "8" ]] && {
     ARCH="x64"
     softwareupdate --install-rosetta --agree-to-license 2>/dev/null || true
   }
-  # Closes itself, so there is nothing to kill
+  # osascript self terminates
   osascript -e "display dialog \"Installing Java $1. This can take a few minutes.\" buttons {\"OK\"} default button \"OK\" giving up after 8 with title \"Java Installer\"" >/dev/null 2>&1 &
   mkdir -p "$MCDIR"
   local TAR="$MCDIR/java$1.tar.gz"
@@ -124,12 +121,12 @@ JARS="$MCDIR/lwjgl-arm64-jars"
 JAVA_VER=8   # default, used for ATLauncher's "java -version" check
 MC_VER=""
 for arg in "$@"; do
-  [[ "$arg" == *"$INSTANCES/"* ]] || continue
-  instance="${arg#*"$INSTANCES/"}"
-  json="$INSTANCES/${instance%%/*}/instance.json"
-  [[ -f "$json" ]] || continue
-  JAVA_VER=$(plutil -extract javaVersion.majorVersion raw -o - "$json" 2>/dev/null) || JAVA_VER=8
-  MC_VER=$(plutil -extract id raw -o - "$json" 2>/dev/null) || MC_VER=""
+  [[ "$arg" == *"/ATLauncher/instances/"* ]] || continue
+  instance="${arg#*/ATLauncher/instances/}"
+  json="$MCDIR/ATLauncher/instances/${instance%%/*}/instance.json"
+  JAVA_VER=$(grep '"majorVersion"' "$json" | head -1 | sed -E 's/.*:[[:space:]]*([0-9]+).*/\1/')
+  MC_VER=$(grep '"id"' "$json" | head -1 | sed -E 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/')
+  [[ -z "$JAVA_VER" ]] && JAVA_VER=8
   break
 done
 # Minecraft 1.17 asks for 16, 17 works
