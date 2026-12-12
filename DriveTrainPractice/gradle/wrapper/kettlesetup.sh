@@ -204,12 +204,12 @@ while true; do
     log "User ran Quit"
     exit 0
     ;;
-  "Run Diagnostic")
-    log "Running diagnostic reset"
+  "Run Diagnostic Refresh")
+    log "Running diagnostic refresh"
     rm -rf "$MCDIR"/Java*
     rm -f "$LAUNCHER_DIR/configs/ATLauncher.json" "$LAUNCHER_DIR/$LAUNCHER"
     rm -rf "$MCDIR"/lwjgl-arm64*
-    osascript -e 'display dialog "Diagnostic Completed." buttons {"OK"} default button "OK" with title "Diagnostic"' || true
+    osascript -e 'display dialog "Refresh completed." buttons {"OK"} default button "OK" with title "Diagnostic"' || true
     ;;
   "Launch") break ;;
   esac
