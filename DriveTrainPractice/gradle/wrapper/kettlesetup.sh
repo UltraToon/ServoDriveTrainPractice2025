@@ -19,7 +19,7 @@ fail() {
 }
 
 download() { # url destination
-  curl -fL --retry 3 --connect-timeout 20 --progress-bar -o "$2.part" "$1" || return 1
+  curl -fsSL --retry 3 --connect-timeout 20 -o "$2.part" "$1" || return 1
   mv "$2.part" "$2"
 }
 
