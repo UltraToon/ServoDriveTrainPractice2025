@@ -198,10 +198,10 @@ WRAPPER
 }
 
 while true; do
-  ACTION=$(osascript -e 'button returned of (display dialog "Make sure to be signed into the launcher, use Google to help." buttons {"Quit", "Run Diagnostic", "Launch"} default button "Launch" with title "SERTWorkspace")')
+  ACTION=$(osascript -e 'button returned of (display dialog "Make sure to be signed into the launcher, use Google to help." buttons {"Quit", "Run Diagnostic", "Launch"} default button "Launch" with title "SERTWorkspace")') || ACTION="Quit"
   case "$ACTION" in
   "Quit")
-    log "User chose Quit"
+    log "User ran Quit"
     exit 0
     ;;
   "Run Diagnostic")
@@ -209,13 +209,13 @@ while true; do
     rm -rf "$MCDIR"/Java*
     rm -f "$LAUNCHER_DIR/configs/ATLauncher.json" "$LAUNCHER_DIR/$LAUNCHER"
     rm -rf "$MCDIR"/lwjgl-arm64*
-    osascript -e 'display dialog "Diagnostic Completed." buttons {"OK"} default button "OK" with title "Diagnostic"'
+    osascript -e 'display dialog "Diagnostic Completed." buttons {"OK"} default button "OK" with title "Diagnostic"' || true
     ;;
   "Launch") break ;;
   esac
 done
 
-osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 &
+osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 & || true &
 
 for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_lwjgl_arm64
