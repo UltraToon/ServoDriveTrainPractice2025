@@ -27,7 +27,7 @@ cp -f "$0" "$CACHE" 2>/dev/null || true
 # One log file the end user (and you) can actually open after a run, since
 # they never see a terminal — only the osascript dialogs. No args/tokens here.
 mkdir -p "$MCDIR"
-log() { echo "$(date '+%F %T') $1" >> "$LOG"; }
+log() { echo "[$(date '+%F %T')] $1" >> "$LOG"; }
 log "===== setup started ====="
 
 fail() {
