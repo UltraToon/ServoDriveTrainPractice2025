@@ -121,12 +121,12 @@ JARS="$MCDIR/lwjgl-arm64-jars"
 JAVA_VER=8   # default, used for ATLauncher's "java -version" check
 MC_VER=""
 for arg in "$@"; do
-  [[ "$arg" == *"/ATLauncher/instances/"* ]] || continue
-  instance="${arg#*/ATLauncher/instances/}"
-  json="$MCDIR/ATLauncher/instances/${instance%%/*}/instance.json"
-  JAVA_VER=$(grep '"majorVersion"' "$json" | head -1 | sed -E 's/.*:[[:space:]]*([0-9]+).*/\1/')
-  MC_VER=$(grep '"id"' "$json" | head -1 | sed -E 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/')
-  [[ -z "$JAVA_VER" ]] && JAVA_VER=17
+  [[ "$arg" == *"$INSTANCES/"* ]] || continue
+  instance="${arg#*"$INSTANCES/"}"
+  json="$INSTANCES/${instance%%/*}/instance.json"
+  [[ -f "$json" ]] || continue
+  JAVA_VER=$(plutil -extract javaVersion.majorVersion raw -o - "$json" 2>/dev/null) || JAVA_VER=8
+  MC_VER=$(plutil -extract id raw -o - "$json" 2>/dev/null) || MC_VER=""
   break
 done
 # Minecraft 1.17 asks for 16, 17 works
