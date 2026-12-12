@@ -109,7 +109,7 @@ MCDIR="$HOME/Documents/SERTRobo_Telemetry_Data"
 INSTANCES="$MCDIR/SimEnvLogs/instances"
 NATIVES="$MCDIR/lwjgl-arm64-natives"
 JARS="$MCDIR/lwjgl-arm64-jars"
-JAVA_VER=21   # default, used for ATLauncher's "java -version" check
+JAVA_VER=8   # default, used for ATLauncher's "java -version" check
 MC_VER=""
 for arg in "$@"; do
   [[ "$arg" == *"$INSTANCES/"* ]] || continue
