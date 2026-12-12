@@ -215,8 +215,7 @@ while true; do
   esac
 done
 
-osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 & || true &
-
+osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 || true &
 for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_lwjgl_arm64
 create_wrapper
