@@ -81,7 +81,8 @@ install_launcher() {
   mkdir -p "$LAUNCHER_DIR/configs"
   if [[ ! -s "$LAUNCHER_DIR/$LAUNCHER" ]]; then
     local URL
-    URL=$(curl -s https://api.github.com/repos/ATLauncher/ATLauncher/releases/latest | grep -o 'https://[^"]*\.jar') ||
+    URL=$(curl -fsSL https://api.github.com/repos/ATLauncher/ATLauncher/releases/latest |
+      grep -o '"browser_download_url": *"[^"]*\.jar"' | head -1 | cut -d'"' -f4) ||
       fail "Could not get the ATLauncher link from GitHub (blocked or rate limited)."
     download "$URL" "$LAUNCHER_DIR/$LAUNCHER" || fail "Could not download ATLauncher."
   fi
