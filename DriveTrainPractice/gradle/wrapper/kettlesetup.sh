@@ -19,6 +19,7 @@ NATIVES_DIR="$MCDIR/lwjgl-arm64-natives"
 JARS_DIR="$MCDIR/lwjgl-arm64-jars"
 CACHE="$HOME/Library/Caches/kettlesetup.sh"
 LOG="$MCDIR/setup.log"
+WLOG="$MCDIR/java-wrapper.log"
 
 # CACHE for offline support
 mkdir -p "$(dirname "$CACHE")"
@@ -27,6 +28,8 @@ cp -f "$0" "$CACHE" 2>/dev/null || true
 # One log file the end user (and you) can actually open after a run, since
 # they never see a terminal — only the osascript dialogs. No args/tokens here.
 mkdir -p "$MCDIR"
+[[ -f "$LOG" ]] && mv -f "$LOG" "$LOG.old"
+[[ -f "$WLOG" ]] && mv -f "$WLOG" "$WLOG.old"
 log() { echo "[$(date '+%F %T')] $1" >> "$LOG"; }
 log "[===== SETUP INITIALIZED =====]"
 
