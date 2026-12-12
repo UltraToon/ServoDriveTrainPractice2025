@@ -28,11 +28,10 @@ cp -f "$0" "$CACHE" 2>/dev/null || true
 # they never see a terminal — only the osascript dialogs. No args/tokens here.
 mkdir -p "$MCDIR"
 log() { echo "[$(date '+%F %T')] $1" >> "$LOG"; }
-log "===== setup started ====="
+log "[===== SETUP INITIALIZED =====]"
 
 fail() {
   log "FATAL: $1"
-  echo "ERROR: $1" >&2
   osascript -e "display dialog \"$1\" buttons {\"OK\"} default button \"OK\" with title \"Error\"" >/dev/null || true
   exit 1
 }
@@ -163,7 +162,7 @@ done
 [[ "$MC_VER" == 1.17* ]] && JAVA_VER=17
 # One line, no args/tokens, so a wrong pick is visible on disk instead of
 # something to guess at blind.
-echo "$(date '+%F %T') instance=${instance:-<none>} json=${json:-<none>} MC_VER=${MC_VER:-<none>} JAVA_VER=${JAVA_VER:-<unset>}" >> "$WLOG"
+echo "[$(date '+%F %T')] instance=${instance:-<none>} json=${json:-<none>} MC_VER=${MC_VER:-<none>} JAVA_VER=${JAVA_VER:-<unset>}" >> "$WLOG"
 
 if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* && -d "$NATIVES" && -d "$JARS" ]]; then
   echo "$(date '+%F %T') applying LWJGL arm64 classpath swap" >> "$WLOG"
@@ -215,7 +214,7 @@ while true; do
   esac
 done
 
-for java_version in 8 17 21 25 26; do install_java "$java_version"; done
+for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_lwjgl_arm64
 create_wrapper
 install_launcher
@@ -224,4 +223,4 @@ pkill -f "$LAUNCHER" 2>/dev/null || true
 cd "$LAUNCHER_DIR"
 log "Starting $LAUNCHER"
 "$MCDIR/Java21/Contents/Home/bin/java" -jar "$LAUNCHER_DIR/$LAUNCHER" || fail "Failed to start, please try again."
-log "===== setup finished ====="
+log "[===== SETUP FINISHED =====]"
