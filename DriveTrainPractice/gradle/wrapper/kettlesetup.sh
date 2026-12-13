@@ -244,7 +244,7 @@ done
 
 osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 &
 #for java_version in 8 17 21 25; do install_java "$java_version"; done
-install_java 21 # ATLauncher requires
+install_java "21" # ATLauncher requires
 create_wrapper
 install_launcher
 
