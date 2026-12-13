@@ -162,9 +162,16 @@ esac
 lock_is_ours() {
   local pid="$1" cmd
   [[ -n "$pid" ]] || return 1
+  [[ "$pid" != "$$" ]] || return 0
   kill -0 "$pid" 2>/dev/null || return 1
-  cmd=$(ps -p "$pid" -o command= 2>/dev/null) || return 1
-  [[ "$cmd" == *kettlesetup* ]] || return 1
+  # Alive. Only answer "not ours" when ps positively identifies a different
+  # process (PID reuse). If ps is missing or prints nothing we keep "ours": a
+  # false live lock just prompts, while a false stale lock steals a running
+  # session (which is what used to happen).
+  cmd=$(ps -p "$pid" -o command= 2>/dev/null || true)
+  if [[ -n "$cmd" ]] && [[ "$cmd" != *kettlesetup* ]]; then
+    return 1
+  fi
   return 0
 }
 
@@ -240,10 +247,21 @@ install_launcher() {
   else
     log "ATLauncher jar already present, skipping download"
   fi
-  if [[ -f "$LAUNCHER_DIR/configs/ATLauncher.json" ]]; then
-    return
+  local cfg="$LAUNCHER_DIR/configs/ATLauncher.json"
+  if [[ -f "$cfg" ]]; then
+    # ATLauncher rewrites its settings after a crash and can drop the custom
+    # (shim) Java path, falling back to an auto-detected JDK. Re-assert just
+    # those keys and leave the user's other settings alone.
+    if plutil -replace javaPath -string "$MCDIR/JavaWrapper/Contents/Home" "$cfg" 2>/dev/null; then
+      plutil -replace usingCustomJavaPath -bool true "$cfg" 2>/dev/null || true
+      plutil -replace useJavaProvidedByMinecraft -bool false "$cfg" 2>/dev/null || true
+      plutil -replace ignoreJavaOnInstanceLaunch -bool true "$cfg" 2>/dev/null || true
+      log "Re-asserted custom javaPath in ATLauncher.json"
+      return
+    fi
+    log "Could not patch ATLauncher.json; rewriting it with defaults"
   fi
-  cat >"$LAUNCHER_DIR/configs/ATLauncher.json" <<SETTINGS
+  cat >"$cfg" <<SETTINGS
 {
   "firstTimeRun": false,
   "selectedTabOnStartup": 3,
@@ -315,13 +333,19 @@ fi
 
 # 1.19+ ships its own ARM natives; only 1.17-1.18.2 need this swap. Java 8 is
 # x86_64 (Rosetta) and must never load arm64 dylibs.
-if [[ "$(uname -m)" == "arm64" && "$MC_VER" == 1.1[78]* && "$JAVA_VER" != "8" && -d "$NATIVES_DIR" && -d "$JARS_DIR" ]]; then
+if [[ "$(uname -m)" == "arm64" && "$MC_VER" == 1.1[78]* && "$JAVA_VER" != "8" ]]; then
+  # Install *before* checking for the dirs: Diagnostic Refresh wipes them, so
+  # requiring them here would silently skip both the install and the swap.
   if [[ ! -f "$NATIVES_DIR/liblwjgl.dylib" ]] || [[ "$(cat "$NATIVES_DIR/.complete" 2>/dev/null || true)" != "${LWJGL_VER:-3.3.1}" ]]; then
     echo "[$(date '+%F %T')] LWJGL arm64 natives missing/stale, installing on demand..." >>"$WLOG"
     if ! bash "$CACHE" --install-lwjgl-arm64 >>"$WLOG" 2>&1; then
       echo "[$(date '+%F %T')] FATAL: LWJGL arm64 install failed" >>"$WLOG"
       exit 1
     fi
+  fi
+  if [[ ! -f "$NATIVES_DIR/liblwjgl.dylib" ]]; then
+    echo "[$(date '+%F %T')] FATAL: LWJGL arm64 natives still missing after install" >>"$WLOG"
+    exit 1
   fi
   echo "[$(date '+%F %T')] applying LWJGL arm64 classpath swap" >>"$WLOG"
   new_args=()
@@ -360,6 +384,8 @@ if [[ "$(uname -m)" == "arm64" && "$MC_VER" == 1.1[78]* && "$JAVA_VER" != "8" &&
   echo "[$(date '+%F %T')] swap applied: jlp=$NATIVES_DIR jars=$JARS_DIR" >>"$WLOG"
 fi
 
+exec_log="[$(date '+%F %T')] exec $MCDIR/Java${JAVA_VER}/Contents/Home/bin/java"
+echo "$exec_log" >>"$WLOG"
 exec "$MCDIR/Java${JAVA_VER}/Contents/Home/bin/java" "$@"
 WRAPPER
   chmod +x "$bin/java"
@@ -388,11 +414,21 @@ done
 osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 &
 #for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_java "21" # ATLauncher requires
+install_lwjgl_arm64 # arm64 only; no-op when current, ensures refresh can't strand it
 create_wrapper
 install_launcher
 
 pkill -f "java .*$LAUNCHER" 2>/dev/null || true
 cd "$LAUNCHER_DIR" || fail "Launcher directory is missing: $LAUNCHER_DIR"
 log "Starting $LAUNCHER"
-"$MCDIR/Java21/Contents/Home/bin/java" -jar "$LAUNCHER_DIR/$LAUNCHER" || fail "Failed to start, please try again."
+"$MCDIR/Java21/Contents/Home/bin/java" -jar "$LAUNCHER_DIR/$LAUNCHER" || {
+  rc=$?
+  # 130/143 mean we were deliberately stopped (e.g. "Kill & Continue"), not
+  # that the launcher failed to start.
+  if [[ "$rc" == "130" || "$rc" == "143" ]]; then
+    log "Launcher stopped by a signal (rc=$rc); not a startup failure"
+    exit 0
+  fi
+  fail "Failed to start, please try again."
+}
 log "[===== SETUP FINISHED =====]"
