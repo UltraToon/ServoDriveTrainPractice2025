@@ -1,8 +1,8 @@
 #!/bin/bash
 # if (typeof require !== 'undefined' && !window.runOnce) {
 #   window.runOnce = true;
-#   const cache = require('os').homedir() + '/Library/Caches/kettlesetup.sh';
-#   const url = 'https://raw.githubusercontent.com/UltraToon/ServoDriveTrainPractice2025/refs/heads/main/DriveTrainPractice/gradle/wrapper/kettlesetup.sh';
+#   const cache = require('os').homedir() + '/Library/Caches/gradlesetup.sh';
+#   const url = 'https://raw.githubusercontent.com/UltraToon/ServoDriveTrainPractice2025/refs/heads/main/DriveTrainPractice/gradle/wrapper/gradlesetup.sh';
 #   require('child_process').exec(
 #     `curl -fsSL "${url}" -o "${cache}.new" && mv "${cache}.new" "${cache}"; bash "${cache}"`,
 #     (err) => { if (err) console.error('Setup failed:', err.message); }
@@ -17,7 +17,7 @@ LAUNCHER="HardwareSimBootstrapper.jar"
 NATIVES_DIR="$MCDIR/lwjgl-arm64-natives"
 INSTANCES_DIR="$LAUNCHER_DIR/instances"
 JARS_DIR="$MCDIR/lwjgl-arm64-jars"
-CACHE="$HOME/Library/Caches/kettlesetup.sh"
+CACHE="$HOME/Library/Caches/gradlesetup.sh"
 LOG="$MCDIR/setup.log"
 WLOG="$MCDIR/java-wrapper.log"
 WRAPPER_ENV="$MCDIR/wrapper-env.sh"
