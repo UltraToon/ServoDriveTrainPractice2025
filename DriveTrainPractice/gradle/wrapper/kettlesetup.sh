@@ -121,14 +121,12 @@ fi
 install_launcher() {
   mkdir -p "$LAUNCHER_DIR/configs"
   if [[ ! -s "$LAUNCHER_DIR/$LAUNCHER" ]]; then
-    log "Fetching ATLauncher release info from GitHub..."
     local URL
     URL=$(fetch https://api.github.com/repos/ATLauncher/ATLauncher/releases/latest |
       grep -o '"browser_download_url": *"[^"]*\.jar"' | head -1 | cut -d'"' -f4)
     # grep/cut can "succeed" with empty output (e.g. GitHub API rate-limited a
     # shared network), which a bare || wouldn't catch. Check explicitly.
     [[ -n "$URL" ]] || fail "Could not get the ATLauncher link from GitHub (blocked or rate limited)."
-    log "Downloading ATLauncher from $URL"
     download "$URL" "$LAUNCHER_DIR/$LAUNCHER" || fail "Could not download ATLauncher."
     log "ATLauncher downloaded OK"
   else
@@ -189,7 +187,7 @@ if ! "$MCDIR/Java$JAVA_VER/Contents/Home/bin/java" -version >/dev/null 2>&1; the
   bash "$CACHE" --install-java "$JAVA_VER" >> "$WLOG" 2>&1
 fi
 
-if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* && -d "$NATIVES_DIR" && -d "$JARS_DIR" ]]; then
+if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* ]]; then
   if [[ ! -f "$NATIVES_DIR/.complete" ]]; then
     echo "[$(date '+%F %T')] LWJGL arm64 natives missing, installing on demand..." >> "$WLOG"
     bash "$CACHE" --install-lwjgl-arm64 >> "$WLOG" 2>&1
@@ -237,19 +235,19 @@ while true; do
     rm -rf "$MCDIR"/Java*
     rm -f "$LAUNCHER_DIR/configs/ATLauncher.json" "$LAUNCHER_DIR/$LAUNCHER"
     rm -rf "$MCDIR"/lwjgl-arm64*
-    osascript -e 'display dialog "Refresh completed." buttons {"OK"} default button "OK" with title "Diagnostic"' || true
+    osascript -e 'display dialog "Refresh completed." buttons {"OK"} default button "OK" with title "Diagnostic"' >/dev/null || true
     ;;
   "Launch") break ;;
   esac
 done
 
-osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 &
+osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 || true &
 #for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_java "21" # ATLauncher requires
 create_wrapper
 install_launcher
 
-pkill -f "$LAUNCHER" 2>/dev/null
+pkill -f "$LAUNCHER" 2>/dev/null || true
 cd "$LAUNCHER_DIR"
 log "Starting $LAUNCHER"
 "$MCDIR/Java21/Contents/Home/bin/java" -jar "$LAUNCHER_DIR/$LAUNCHER" || fail "Failed to start, please try again."
