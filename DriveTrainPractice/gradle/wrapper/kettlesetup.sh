@@ -40,7 +40,7 @@ fail() {
 }
 
 download() { # url destination
-  curl -fsSL --retry 3 --connect-timeout 20 -o "$2.part" "$1" || return 1
+  curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$2.part" "$1" || return 1
   mv "$2.part" "$2"
 }
 
@@ -113,7 +113,7 @@ install_launcher() {
   if [[ ! -s "$LAUNCHER_DIR/$LAUNCHER" ]]; then
     log "Fetching ATLauncher release info from GitHub..."
     local URL
-    URL=$(curl -fsSL https://api.github.com/repos/ATLauncher/ATLauncher/releases/latest |
+    URL=$(curl -fsSL --connect-timeout 10 --max-time 20 https://api.github.com/repos/ATLauncher/ATLauncher/releases/latest |
       grep -o '"browser_download_url": *"[^"]*\.jar"' | head -1 | cut -d'"' -f4)
     # grep/cut can "succeed" with empty output (e.g. GitHub API rate-limited a
     # shared network), which a bare || wouldn't catch. Check explicitly.
