@@ -50,7 +50,7 @@ fetch() { # url -> prints response body to stdout
 
 download() {
   log "Downloading $1 -> $2"
-  curl -fsSL --retry 3 --connect-timeout 20 -o "$2.part" "$1" || return 1
+  curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$2.part" "$1" || return 1
   mv "$2.part" "$2"
 }
 
