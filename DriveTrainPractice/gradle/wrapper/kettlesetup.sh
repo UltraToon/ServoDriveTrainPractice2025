@@ -233,13 +233,13 @@ while true; do
   esac
 done
 
-osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 || true &
+osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 &
 #for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_java 21 # ATLauncher requires
 create_wrapper
 install_launcher
 
-pkill -f "$LAUNCHER" 2>/dev/null || true
+pkill -f "$LAUNCHER" 2>/dev/null
 cd "$LAUNCHER_DIR"
 log "Starting $LAUNCHER"
 "$MCDIR/Java21/Contents/Home/bin/java" -jar "$LAUNCHER_DIR/$LAUNCHER" || fail "Failed to start, please try again."
