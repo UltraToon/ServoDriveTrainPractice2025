@@ -241,7 +241,7 @@ while true; do
   esac
 done
 
-osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" with title "SERTWorkspace"' >/dev/null 2>&1 || true &
+osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection.\nThis window will close in 10 seconds." buttons {"OK"} default button "OK" giving up after 10 with title "SERTWorkspace"' >/dev/null 2>&1 || true &
 #for java_version in 8 17 21 25; do install_java "$java_version"; done
 install_java "21" # ATLauncher requires
 create_wrapper
