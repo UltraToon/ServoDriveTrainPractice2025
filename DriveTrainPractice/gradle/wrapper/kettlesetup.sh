@@ -216,7 +216,7 @@ WRAPPER
 }
 
 while true; do
-  ACTION=$(osascript -e 'button returned of (display dialog "Make sure to be signed into the launcher, use Google to help." buttons {"Quit", "Run Diagnostic", "Launch"} default button "Launch" with title "SERTWorkspace")') || ACTION="Quit"
+  ACTION=$(osascript -e 'button returned of (display dialog "Make sure to be signed into the launcher, use Google to help." buttons {"Quit", "Run Diagnostic Refresh", "Launch"} default button "Launch" with title "SERTWorkspace")') || ACTION="Quit"
   case "$ACTION" in
   "Quit")
     log "User ran Quit"
