@@ -18,21 +18,28 @@ NATIVES_DIR="$MCDIR/lwjgl-arm64-natives"
 INSTANCES_DIR="$LAUNCHER_DIR/instances"
 JARS_DIR="$MCDIR/lwjgl-arm64-jars"
 CACHE="$HOME/Library/Caches/gradlesetup.sh"
+LOGDIR="$MCDIR/logs"
 LOG="$MCDIR/setup.log"
 WLOG="$MCDIR/java-wrapper.log"
 WRAPPER_ENV="$MCDIR/wrapper-env.sh"
 
-# CACHE for offline support
-mkdir -p "$(dirname "$CACHE")"
+mkdir -p "$LOGDIR" "$MCDIR" "$(dirname "$CACHE")"
+
 cp -f "$0" "$CACHE" 2>/dev/null || true
 
-# One log file the end user (and you) can actually open after a run, since
-# they never see a terminal — only the osascript dialogs. No args/tokens here.
-mkdir -p "$MCDIR"
-[[ -f "$LOG" ]] && mv -f "$LOG" "$LOG.old"
-[[ -f "$WLOG" ]] && mv -f "$WLOG" "$WLOG.old"
 log() { echo "[$(date '+%F %T')] $1" >>"$LOG"; }
-log "[===== SETUP INITIALIZED =====]"
+cap_log() {
+  local f="$1" sz
+  [[ -f "$f" ]] || return 0
+  sz=$(stat -f%z "$f" 2>/dev/null || echo 0)
+  if [[ "$sz" -gt "$LOG_CAP" ]]; then
+    mv -f "$f" "$f.1"
+    log "Rotated $(basename "$f") (was $sz bytes)"
+  fi
+cap_log "$LOG"
+cap_log "$WLOG"
+trap 'log "===== SESSION END pid=$$ exit=$? ====="' EXIT
+log "===== SESSION START pid=$$ ====="
 
 fail() {
   log "FATAL: $1"
@@ -251,4 +258,3 @@ pkill -f "$LAUNCHER" 2>/dev/null || true
 cd "$LAUNCHER_DIR"
 log "Starting $LAUNCHER"
 "$MCDIR/Java21/Contents/Home/bin/java" -jar "$LAUNCHER_DIR/$LAUNCHER" || fail "Failed to start, please try again."
-log "[===== SETUP FINISHED =====]"
