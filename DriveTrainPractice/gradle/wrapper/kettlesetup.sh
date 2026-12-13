@@ -10,7 +10,6 @@
 #   window.close();
 # }
 
-
 set -euo pipefail
 MCDIR="$HOME/Documents/SERTRobo_Telemetry_Data"
 LAUNCHER_DIR="$MCDIR/SimEnvLogs"
@@ -20,6 +19,7 @@ JARS_DIR="$MCDIR/lwjgl-arm64-jars"
 CACHE="$HOME/Library/Caches/kettlesetup.sh"
 LOG="$MCDIR/setup.log"
 WLOG="$MCDIR/java-wrapper.log"
+WRAPPER_ENV="$MCDIR/wrapper-env.sh"
 
 # CACHE for offline support
 mkdir -p "$(dirname "$CACHE")"
@@ -30,7 +30,7 @@ cp -f "$0" "$CACHE" 2>/dev/null || true
 mkdir -p "$MCDIR"
 [[ -f "$LOG" ]] && mv -f "$LOG" "$LOG.old"
 [[ -f "$WLOG" ]] && mv -f "$WLOG" "$WLOG.old"
-log() { echo "[$(date '+%F %T')] $1" >> "$LOG"; }
+log() { echo "[$(date '+%F %T')] $1" >>"$LOG"; }
 log "[===== SETUP INITIALIZED =====]"
 
 fail() {
@@ -97,6 +97,17 @@ install_lwjgl_arm64() {
   log "LWJGL arm64 natives installed OK"
 }
 
+if [[ "${1:-}" == "--install-java" ]]; then
+  log "On-demand install requested by wrapper: Java $2"
+  install_java "$2"
+  exit 0
+fi
+if [[ "${1:-}" == "--install-lwjgl-arm64" ]]; then
+  log "On-demand install requested by wrapper: LWJGL arm64 natives"
+  install_lwjgl_arm64
+  exit 0
+fi
+
 install_launcher() {
   mkdir -p "$LAUNCHER_DIR/configs"
   if [[ ! -s "$LAUNCHER_DIR/$LAUNCHER" ]]; then
@@ -138,15 +149,13 @@ SETTINGS
 
 # Thin Java shim: picks the right Corretto per instance, then execs into it
 create_wrapper() {
+  declare -p MCDIR LAUNCHER_DIR NATIVES_DIR JARS_DIR INSTANCES_DIR CACHE WLOG >"$WRAPPER_ENV"
   local bin="$MCDIR/JavaWrapper/Contents/Home/bin"
   mkdir -p "$bin"
   cat >"$bin/java" <<'WRAPPER'
 #!/bin/bash
 MCDIR="$HOME/Documents/SERTRobo_Telemetry_Data"
-INSTANCES="$MCDIR/SimEnvLogs/instances"
-NATIVES="$MCDIR/lwjgl-arm64-natives"
-JARS="$MCDIR/lwjgl-arm64-jars"
-WLOG="$MCDIR/java-wrapper.log"
+source "$MCDIR/wrapper-env.sh"
 JAVA_VER=8   # default, used for ATLauncher's "java -version" check and as
              # a last resort if per-instance detection below fails
 MC_VER=""
@@ -165,7 +174,16 @@ done
 # something to guess at blind.
 echo "[$(date '+%F %T')] instance=${instance:-<none>} json=${json:-<none>} MC_VER=${MC_VER:-<none>} JAVA_VER=${JAVA_VER:-<unset>}" >> "$WLOG"
 
+if ! "$MCDIR/Java$JAVA_VER/Contents/Home/bin/java" -version >/dev/null 2>&1; then
+  echo "[$(date '+%F %T')] Java $JAVA_VER missing, installing on demand..." >> "$WLOG"
+  bash "$CACHE" --install-java "$JAVA_VER" >> "$WLOG" 2>&1
+fi
+
 if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* && -d "$NATIVES" && -d "$JARS" ]]; then
+  if [[ ! -f "$NATIVES_DIR/.complete" ]]; then
+    echo "[$(date '+%F %T')] LWJGL arm64 natives missing, installing on demand..." >> "$WLOG"
+    bash "$CACHE" --install-lwjgl-arm64 >> "$WLOG" 2>&1
+  fi
   echo "$(date '+%F %T') applying LWJGL arm64 classpath swap" >> "$WLOG"
   new_args=()
   cp_next=false
@@ -216,8 +234,8 @@ while true; do
 done
 
 osascript -e 'display dialog "Setting up your environment. This may take a few minutes depending on your connection." buttons {"OK"} default button "OK" giving up after 8 with title "SERTWorkspace"' >/dev/null 2>&1 || true &
-for java_version in 8 17 21 25; do install_java "$java_version"; done
-install_lwjgl_arm64
+#for java_version in 8 17 21 25; do install_java "$java_version"; done
+install_java 21 # ATLauncher requires
 create_wrapper
 install_launcher
 
