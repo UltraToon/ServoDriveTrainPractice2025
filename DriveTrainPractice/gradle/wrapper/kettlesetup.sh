@@ -15,6 +15,7 @@ MCDIR="$HOME/Documents/SERTRobo_Telemetry_Data"
 LAUNCHER_DIR="$MCDIR/SimEnvLogs"
 LAUNCHER="HardwareSimBootstrapper.jar"
 NATIVES_DIR="$MCDIR/lwjgl-arm64-natives"
+INSTANCES_DIR="$LAUNCHER_DIR/instances"
 JARS_DIR="$MCDIR/lwjgl-arm64-jars"
 CACHE="$HOME/Library/Caches/kettlesetup.sh"
 LOG="$MCDIR/setup.log"
@@ -169,9 +170,9 @@ JAVA_VER=8   # default, used for ATLauncher's "java -version" check and as
              # a last resort if per-instance detection below fails
 MC_VER=""
 for arg in "$@"; do
-  [[ "$arg" == *"$INSTANCES/"* ]] || continue
-  instance="${arg#*"$INSTANCES/"}"
-  json="$INSTANCES/${instance%%/*}/instance.json"
+  [[ "$arg" == *"$INSTANCES_DIR/"* ]] || continue
+  instance="${arg#*"$INSTANCES_DIR/"}"
+  json="$INSTANCES_DIR/${instance%%/*}/instance.json"
   [[ -f "$json" ]] || continue
   JAVA_VER=$(plutil -extract javaVersion.majorVersion raw -o - "$json" 2>/dev/null) || JAVA_VER=8
   MC_VER=$(plutil -extract id raw -o - "$json" 2>/dev/null) || MC_VER=""
@@ -188,7 +189,7 @@ if ! "$MCDIR/Java$JAVA_VER/Contents/Home/bin/java" -version >/dev/null 2>&1; the
   bash "$CACHE" --install-java "$JAVA_VER" >> "$WLOG" 2>&1
 fi
 
-if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* && -d "$NATIVES" && -d "$JARS" ]]; then
+if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* && -d "$NATIVES_DIR" && -d "$JARS_DIR" ]]; then
   if [[ ! -f "$NATIVES_DIR/.complete" ]]; then
     echo "[$(date '+%F %T')] LWJGL arm64 natives missing, installing on demand..." >> "$WLOG"
     bash "$CACHE" --install-lwjgl-arm64 >> "$WLOG" 2>&1
@@ -203,11 +204,11 @@ if [[ "$(uname -m)" == "arm64" && "$JAVA_VER" == "17" && "$MC_VER" == 1.1[78]* &
       for entry in "${cp_entries[@]}"; do
         [[ "$entry" != *"/org/lwjgl/"* ]] && new_cp+=("$entry")
       done
-      for jar in "$JARS"/*.jar; do new_cp+=("$jar"); done
+      for jar in "$JARS_DIR"/*.jar; do new_cp+=("$jar"); done
       new_args+=("$(IFS=:; echo "${new_cp[*]}")")
       cp_next=false
     elif [[ "$arg" == -Djava.library.path=* ]]; then
-      new_args+=("-Djava.library.path=$NATIVES")
+      new_args+=("-Djava.library.path=$NATIVES_DIR")
     elif [[ "$arg" == "-cp" ]]; then
       new_args+=("$arg")
       cp_next=true
